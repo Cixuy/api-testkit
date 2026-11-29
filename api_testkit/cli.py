@@ -161,11 +161,16 @@ def main(argv=None) -> int:
             results = list(pool.map(runner.run_case, cases))
     else:
         results = []
-        for case in cases:
+        for idx, case in enumerate(cases):
             result = runner.run_case(case)
             results.append(result)
             print(f"[{'通过' if result.passed else '失败'}] {result.name}  {result.duration_ms}ms")
             if not result.passed and args.fail_fast:
+                # 没跑的用例一行都不打，汇总里也看不出来 —— CI 日志会像"只写了 1 个用例"，
+                # 不如明说还剩几个没跑
+                skipped_n = len(cases) - idx - 1
+                if skipped_n:
+                    print(f"[中断] --fail-fast：剩余 {skipped_n} 个用例未执行")
                 break
 
     elapsed = time.perf_counter() - started
