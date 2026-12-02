@@ -78,10 +78,21 @@ class Runner:
 
         req = step.get("request", {})
         method = req.get("method", "GET").upper()
+        ctx.missing.clear()
         url = ctx.render(req.get("url", ""))
         headers = ctx.render(req.get("headers", {}))
         params = ctx.render(req.get("params", {}))
         body = ctx.render(req.get("json"))
+        if ctx.missing:
+            # 变量没定义时 render 会原样保留 ${x}，请求照样发出去，失败只报"期望 200 实际 404"，
+            # 排查方向全跑到服务端去了。这里直接判失败并点名缺哪几个变量。
+            for key in step.get("extract") or {}:
+                ctx.missing.discard(key)  # extract 的 key 本步骤才算写回，不算缺失
+            if ctx.missing:
+                sr.method, sr.url = method, url
+                sr.passed = False
+                sr.failures.append("未定义的变量：" + ", ".join("${%s}" % v for v in sorted(ctx.missing)))
+                return sr
 
         sr.method, sr.url = method, url
         sr.request_snapshot = self._dump_request(method, url, headers, params, body)

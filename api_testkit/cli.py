@@ -1,6 +1,7 @@
 """命令行入口：apitest run cases/smoke.yaml --env env/dev.yaml"""
 
 import argparse
+import json
 import re
 import sys
 import time
@@ -10,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from .assertions import REQUIRED
-from .context import load_env_file
+from .context import VAR_PATTERN, load_env_file
 from .report import write_html, write_junit
 from .runner import Runner
 

@@ -11,6 +11,8 @@ class Context:
     def __init__(self, env: dict | None = None):
         self._store: dict[str, Any] = {}
         self._store.update(env or {})
+        # render 遇到未定义变量时原样保留 ${x}，调用方（runner）靠这个集合报「变量名写错」
+        self.missing: set[str] = set()
 
     def set(self, key: str, value: Any) -> None:
         self._store[key] = value
@@ -34,13 +36,22 @@ class Context:
             whole = VAR_PATTERN.fullmatch(value)
             if whole:
                 resolved = self.get(whole.group(1))
+                if resolved is None:
+                    self.missing.add(whole.group(1))
                 return value if resolved is None else resolved
-            return VAR_PATTERN.sub(lambda m: str(self.get(m.group(1), m.group(0))), value)
+            return VAR_PATTERN.sub(lambda m: self._sub(m), value)
         if isinstance(value, dict):
             return {k: self.render(v) for k, v in value.items()}
         if isinstance(value, list):
             return [self.render(v) for v in value]
         return value
+
+    def _sub(self, m) -> str:
+        resolved = self.get(m.group(1))
+        if resolved is None:
+            self.missing.add(m.group(1))
+            return m.group(0)
+        return str(resolved)
 
     def snapshot(self) -> dict:
         return dict(self._store)
