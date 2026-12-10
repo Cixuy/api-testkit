@@ -116,13 +116,35 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("case_file", help="用例 YAML 路径")
     run.add_argument("--env", help="环境变量文件，例如 env/dev.yaml")
     run.add_argument("--tag", action="append", help="只跑带指定 tag 的用例，可重复")
-    run.add_argument("--workers", type=int, default=1, help="并行度，默认 1（串行）")
-    run.add_argument("--retries", type=int, default=0, help="步骤失败重试次数（仅 5xx）")
-    run.add_argument("--timeout", type=int, default=10, help="单请求超时秒数")
+    run.add_argument("--workers", type=_positive_int, default=1, help="并行度，默认 1（串行）")
+    run.add_argument("--retries", type=_non_negative_int, default=0, help="步骤失败重试次数（仅 5xx）")
+    run.add_argument("--timeout", type=_positive_int, default=10, help="单请求超时秒数")
     run.add_argument("--fail-fast", action="store_true", help="首个用例失败即停止")
     run.add_argument("--out", default="reports", help="报告输出目录")
     run.add_argument("--list", action="store_true", help="只列出用例（名称/tag/步骤数），不发任何请求")
     return parser
+
+
+def _positive_int(raw: str) -> int:
+    try:
+        v = int(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"需要正整数，当前 {raw!r}")
+    if v < 1:
+        # --timeout 0 会让 requests 立刻超时、每个用例都"连不上"，
+        # 排查时很容易被带偏到被测服务上。
+        raise argparse.ArgumentTypeError(f"需要正整数，当前 {v}")
+    return v
+
+
+def _non_negative_int(raw: str) -> int:
+    try:
+        v = int(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"需要非负整数，当前 {raw!r}")
+    if v < 0:
+        raise argparse.ArgumentTypeError(f"需要非负整数，当前 {v}")
+    return v
 
 
 def main(argv=None) -> int:
@@ -141,8 +163,12 @@ def main(argv=None) -> int:
         wanted = set(args.tag)
         cases = [c for c in cases if wanted & set(c.get("tags", []))]
     if not cases:
-        print("没有匹配的用例")
-        return 1
+        # 与"用例跑了但失败"（退 1）区分开：这里一个请求都没发，
+        # CI 上看到 1 会以为是被测服务挂了，其实只是 tag 写错/过滤太严。
+        print(f"没有匹配的用例（--tag {','.join(args.tag) if args.tag else '-'}）", file=sys.stderr)
+        print(f"用法提示：先 python -m api_testkit.cli run {args.case_file} --list 看有哪些 tag",
+              file=sys.stderr)
+        return 2
 
     # --list：先看清要跑什么再决定跑不跑。CI 里可以用它做"用例清单"快照，
     # 也方便排查"为什么这个用例没被执行"（tag 过滤掉了？文件名写错了？）
