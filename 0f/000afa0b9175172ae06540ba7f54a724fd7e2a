@@ -1,0 +1,32 @@
+api_testkit/cli.py
+  s_b4ea36922966ea::t_496b153cccc408 166-171
+  s_b4ea36922966ea::t_b67d31850900ad 119-121,128-147
+README.md
+  s_b4ea36922966ea::t_411423c78c25aa 98-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.13",
+  "base_commit_sha": "0f000afa0b9175172ae06540ba7f54a724fd7e2a",
+  "prompts": {},
+  "humans": {
+    "h_9d9bd38ff645f8": {
+      "author": "Cixuy <2515889741@qq.com>"
+    }
+  },
+  "sessions": {
+    "s_b4ea36922966ea": {
+      "agent_id": {
+        "tool": "workbuddy",
+        "id": "4fa519f7-3318-423a-941b-4908876063ea",
+        "model": "deepseek-flash"
+      },
+      "human_author": "Cixuy <2515889741@qq.com>",
+      "custom_attributes": {
+        "stats_models": {"custom-local:deepseek-flash":{"additions":1,"deletions":1,"traces":["t_da1ff269a2ee89"]},"deepseek-flash":{"additions":37,"deletions":6}},
+        "stats_total_additions": 38,
+        "stats_total_deletions": 7
+      }
+    }
+  }
+}
