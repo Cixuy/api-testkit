@@ -184,8 +184,31 @@ def main(argv=None) -> int:
     started = time.perf_counter()
 
     if args.workers > 1:
+        # 并行分支以前只有最后一行汇总，--fail-fast 也悄悄失效（pool.map 会跑完全部）。
+        # 大用例文件跑几分钟时日志一片空白，看不出卡在哪一条；这里逐条打完成后把
+        # "跳过剩余"算清楚，并在真正中断时明说没跑的有几个。
+        if args.fail_fast:
+            print(f"[提示] --workers {args.workers} 与 --fail-fast 同用时，已在执行中的用例会跑完"
+                  f"（{len(cases)} 条最多再等 {args.workers} 条）", file=sys.stderr)
+        results: list = []
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
-            results = list(pool.map(runner.run_case, cases))
+            futs = [pool.submit(runner.run_case, c) for c in cases]
+            aborted = False
+            for fut in futs:
+                if fut.cancelled():
+                    continue          # 被 fail-fast 排掉的，fut.result() 会抛 CancelledError
+                r = fut.result()
+                results.append(r)
+                print(f"[{'通过' if r.passed else '失败'}] {r.name}  {r.duration_ms}ms"
+                      f"  ({len(results)}/{len(cases)})")
+                if not r.passed and args.fail_fast and not aborted:
+                    aborted = True
+                    for f2 in futs:
+                        f2.cancel()   # 还没开跑的排掉；已经在跑的没法中断，下面如实报数
+            if aborted:
+                rest = len(cases) - len(results)
+                if rest:
+                    print(f"[中断] --fail-fast：剩余 {rest} 个用例未执行")
     else:
         results = []
         for idx, case in enumerate(cases):
