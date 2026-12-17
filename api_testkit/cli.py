@@ -152,7 +152,13 @@ def main(argv=None) -> int:
     if args.command != "run":
         return 1
 
-    env = load_env_file(args.env) if args.env else {}
+    try:
+        env = load_env_file(args.env) if args.env else {}
+    except (OSError, yaml.YAMLError, ValueError) as e:
+        # --env 路径写错、YAML 坏了、顶层不是映射：以前直接 traceback 退 1，
+        # 跟"用例跑了但失败"撞码，CI 里会以为是服务挂了
+        print(f"错误：环境变量文件读取失败：{args.env}（{e}）", file=sys.stderr)
+        return 2
     try:
         cases = load_cases(args.case_file)
     except CaseFileError as e:

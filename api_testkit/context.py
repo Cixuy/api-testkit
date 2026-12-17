@@ -63,6 +63,8 @@ def load_env_file(path: str) -> dict:
 
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"顶层应为映射，当前是 {type(data).__name__}")
     result = {}
     for k, v in data.items():
         if isinstance(v, str):
